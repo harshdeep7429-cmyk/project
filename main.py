@@ -2,9 +2,6 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-# ==========================================
-# 1. Slanted Polygon Mapping
-# ==========================================
 PARKING_SLOTS = {
     "1": [(949, 717), (1097, 714), (1102, 456), (970, 456)],
 "2": [(1092, 711), (1233, 706), (1238, 461), (1106, 453)],
@@ -18,9 +15,6 @@ PARKING_SLOTS = {
 "10": [(2749, 1047), (2620, 1042), (2651, 1339), (2789, 1336)]
 }
 
-# ==========================================
-# 2. Core AI Execution
-# ==========================================
 def main():
     print("Loading YOLOv8 Medium Model...")
     model = YOLO('yolov8m.pt') 
@@ -29,13 +23,11 @@ def main():
     img = cv2.imread(image_path)
 
     if img is None:
-        print("❌ Error: Could not load image. Check the file path.")
+        print("Error: Could not load image. Check the file path.")
         return
 
     print("Running Unrestricted Object Detection (Debug Mode)...")
 
-    # THE HACK: Removed 'classes=[2, 5, 7]'
-    # It will now detect ANY object, forcing high-res scanning with imgsz=1280
     results = model(image_path, conf=0.1, imgsz=1280)
 
     vehicle_centers = []
@@ -45,7 +37,6 @@ def main():
         for box in boxes:
             x1, y1, x2, y2 = box.xyxy[0].numpy()
             
-            # Extract what the AI actually thinks this shape is
             class_id = int(box.cls[0].numpy())
             class_name = model.names[class_id]
 
@@ -54,18 +45,12 @@ def main():
 
             vehicle_centers.append((center_x, center_y))
 
-            # --- DEBUG VISION ---
-            # Draw a blue box around the detected object
-            cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (255, 0, 0), 2)
-            # Draw a red dot exactly in the center
+            cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (255, 0, 0), 2) 
             cv2.circle(img, (center_x, center_y), 5, (0, 0, 255), -1)
-            # Print the AI's guess above the box
             cv2.putText(img, class_name, (int(x1), int(y1)-10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
 
-    # Initialize slots as empty
     slot_status = {slot_id: False for slot_id in PARKING_SLOTS}
 
-    # Check if object center lies inside our mapped polygons
     for center_point in vehicle_centers:
         for slot_id, points in PARKING_SLOTS.items():
             polygon = np.array(points, np.int32)
@@ -73,9 +58,6 @@ def main():
             if is_inside >= 0:
                 slot_status[slot_id] = True
 
-    # ==========================================
-    # 3. Clean UI (GREEN / RED OUTLINES)
-    # ==========================================
     for slot_id, points in PARKING_SLOTS.items():
         polygon = np.array(points, np.int32).reshape((-1, 1, 2))
 
@@ -86,9 +68,8 @@ def main():
 
         cv2.polylines(img, [polygon], isClosed=True, color=color, thickness=3)
 
-    # Save output image
     cv2.imwrite("final_smart_parking.jpg", img)
-    print("✅ Done! Check: final_smart_parking.jpg")
+    print(" Done! Check: final_smart_parking.jpg")
 
 if __name__ == "__main__":
     main()
